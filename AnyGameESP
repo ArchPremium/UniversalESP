@@ -1,0 +1,128 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+_G.ESPEnabled = true
+_G.BoxESP = true
+_G.NameESP = true
+_G.TracerESP = false
+_G.TeamCheck = false
+
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "UniversalESP"
+ESPFolder.Parent = CoreGui
+
+local function getPlayerColor(player)
+    if _G.TeamCheck and player.Team then
+        return player.TeamColor.Color
+    end
+    return Color3.fromRGB(255, 0, 0)
+end
+
+local function createESP(player)
+    if player == LocalPlayer then return end
+
+    local BoxOutline = Instance.new("Frame", ESPFolder)
+    BoxOutline.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    BoxOutline.BorderSizePixel = 0
+    BoxOutline.Visible = false
+
+    local Box = Instance.new("Frame", BoxOutline)
+    Box.BackgroundTransparency = 1
+    Box.BorderSizePixel = 1
+    Box.Size = UDim2.new(1, 0, 1, 0)
+
+    local NameLabel = Instance.new("TextLabel", ESPFolder)
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.Font = Enum.Font.GothamBold
+    NameLabel.TextSize = 13
+    NameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    NameLabel.TextStrokeTransparency = 0
+    NameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    NameLabel.Visible = false
+
+    local Tracer = Instance.new("Frame", ESPFolder)
+    Tracer.AnchorPoint = Vector2.new(0.5, 0.5)
+    Tracer.BorderSizePixel = 0
+    Tracer.Visible = false
+
+    local connection
+    connection = RunService.RenderStepped:Connect(function()
+        if not player or not player.Parent or not player.Character then
+            BoxOutline:Destroy()
+            NameLabel:Destroy()
+            Tracer:Destroy()
+            connection:Disconnect()
+            return
+        end
+
+        local character = player.Character
+        local hrp = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character.PrimaryPart
+        local head = character:FindFirstChild("Head")
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+        if _G.ESPEnabled and hrp and head and (not humanoid or humanoid.Health > 0) then
+            local hrpPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+
+            if onScreen then
+                local headPos = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                local legPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
+
+                local height = math.abs(headPos.Y - legPos.Y)
+                local width = height / 1.5
+                local color = getPlayerColor(player)
+
+                -- Box ESP
+                if _G.BoxESP then
+                    BoxOutline.Size = UDim2.new(0, width, 0, height)
+                    BoxOutline.Position = UDim2.new(0, hrpPos.X - width / 2, 0, hrpPos.Y - height / 2)
+                    Box.BorderColor3 = color
+                    BoxOutline.Visible = true
+                else
+                    BoxOutline.Visible = false
+                end
+
+                -- Name & Health ESP
+                if _G.NameESP then
+                    local healthText = humanoid and (" [" .. math.floor(humanoid.Health) .. "]") or ""
+                    NameLabel.Text = player.DisplayName .. healthText
+                    NameLabel.Position = UDim2.new(0, hrpPos.X, 0, hrpPos.Y - height / 2 - 15)
+                    NameLabel.Visible = true
+                else
+                    NameLabel.Visible = false
+                end
+
+                -- Tracer ESP
+                if _G.TracerESP then
+                    local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    local targetPos = Vector2.new(hrpPos.X, hrpPos.Y)
+                    local distance = (screenCenter - targetPos).Magnitude
+
+                    Tracer.Size = UDim2.new(0, 1, 0, distance)
+                    Tracer.Position = UDim2.new(0, (screenCenter.X + targetPos.X) / 2, 0, (screenCenter.Y + targetPos.Y) / 2)
+                    Tracer.Rotation = math.deg(math.atan2(targetPos.Y - screenCenter.Y, targetPos.X - screenCenter.X)) - 90
+                    Tracer.BackgroundColor3 = color
+                    Tracer.Visible = true
+                else
+                    Tracer.Visible = false
+                end
+            else
+                BoxOutline.Visible = false
+                NameLabel.Visible = false
+                Tracer.Visible = false
+            end
+        else
+            BoxOutline.Visible = false
+            NameLabel.Visible = false
+            Tracer.Visible = false
+        end
+    end)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+    createESP(p)
+end
+
+Players.PlayerAdded:Connect(createESP)
